@@ -1,0 +1,52 @@
+name: Build Unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-ios:
+    name: Build XtreamPlayer.ipa (unsigned)
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter 3.50.3
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: 'stable'
+          cache: true
+
+      - name: Verify environment
+        run: flutter --version
+
+      - name: Install Dart & Flutter dependencies
+        run: flutter pub get
+
+      - name: Run static analysis & tests
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Build unsigned iOS app
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA for Sideloadly / AltStore / SideStore
+        run: |
+          rm -rf Payload XtreamPlayer.ipa
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qr XtreamPlayer.ipa Payload
+          ls -lh XtreamPlayer.ipa
+
+      - name: Upload XtreamPlayer.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: XtreamPlayer-iOS-Unsigned-IPA
+          path: XtreamPlayer.ipa
+          retention-days: 30
